@@ -19,11 +19,17 @@ class ApplyRequest(CubeRequest):
     moves: list[str] = Field(examples=[["U", "F", "U'", "F'"]])
 
 
+class StageInfo(BaseModel):
+    name: str
+    moves: list[str]
+
+
 class SolveResponse(BaseModel):
     moves: list[str]
     length: int
     method: str
     time_ms: float
+    stages: list[StageInfo] | None = None
 
 
 class ScrambleResponse(BaseModel):

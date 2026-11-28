@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
+from cube.cfop import Stage, solve_stages
 from cube.cfop import solve as cfop_solve
 from cube.kociemba import solve as kociemba_solve
 from cube.state import Cube
@@ -28,12 +29,13 @@ class SolveFailed(Exception): ...
 @dataclass
 class Solver:
     """solve takes the cube and a time limit in seconds. Solvers with
-    uses_time_limit False ignore the limit."""
+    uses_time_limit False ignore the limit. stages, if set, solves in named steps."""
 
     name: str
     label: str
     solve: Callable[[Cube, float], list[str]]
     uses_time_limit: bool = False
+    stages: Callable[[Cube, float], list[Stage]] | None = None
 
 
 def kociemba_solver() -> Solver:
@@ -50,6 +52,7 @@ def cfop_solver() -> Solver:
         name="cfop",
         label="CFOP (human)",
         solve=cfop_solve,
+        stages=solve_stages,
     )
 
 

@@ -223,7 +223,7 @@ async function solve() {
         }
 
         solveInfo.textContent = `${body.length} moves in ${body.time_ms} ms`;
-        setSteps(solutionSteps, body.moves);
+        setSteps(solutionSteps, body.moves, body.stages);
         lockSteps(scrambleSteps);
     } finally {
         solveBtn.disabled = false;
@@ -365,8 +365,9 @@ async function togglePlay(steps) {
     }
 }
 
-function setSteps(steps, moves) {
+function setSteps(steps, moves, stages = null) {
     steps.moves = moves;
+    steps.stages = stages;
     steps.step = 0;
     steps.locked = false;
     renderSteps(steps);
@@ -386,14 +387,40 @@ function lockSteps(steps) {
 
 function renderSteps(steps) {
     steps.chips.textContent = "";
-    steps.moves.forEach((move, i) => {
+    steps.chips.classList.toggle("staged", Boolean(steps.stages));
+
+    const chipFor = (move, i) => {
         const chip = document.createElement("span");
         chip.classList.add("chip");
         chip.classList.toggle("done", i < steps.step);
         chip.classList.toggle("current", i === steps.step && !steps.locked);
         chip.textContent = move;
-        steps.chips.append(chip);
-    });
+        return chip;
+    };
+
+    if (steps.stages) {
+        let start = 0;
+        steps.stages.forEach((stage) => {
+            const end = start + stage.moves.length;
+            const row = document.createElement("div");
+            row.classList.add("stage");
+            row.classList.toggle("current", steps.step >= start && steps.step < end && !steps.locked);
+
+            const name = document.createElement("span");
+            name.classList.add("stage-name");
+            name.textContent = stage.name;
+
+            const chips = document.createElement("div");
+            chips.classList.add("stage-moves");
+            stage.moves.forEach((move, j) => chips.append(chipFor(move, start + j)));
+
+            row.append(name, chips);
+            steps.chips.append(row);
+            start = end;
+        });
+    } else {
+        steps.moves.forEach((move, i) => steps.chips.append(chipFor(move, i)));
+    }
 
     const empty = steps.moves.length === 0;
     const atEnd = steps.step === steps.moves.length;

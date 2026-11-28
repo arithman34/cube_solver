@@ -9,6 +9,7 @@ from backend.schemas import (
     ScrambleResponse,
     SolveRequest,
     SolveResponse,
+    StageInfo,
 )
 from backend.solvers import SolveFailed, available_solvers
 from cube.state import Cube, random_moves
@@ -41,13 +42,25 @@ def solve_cube(request: SolveRequest) -> SolveResponse:
 
     solver = solvers[request.method]
     start = time.perf_counter()
+    stages = None
     try:
-        moves = solver.solve(cube, request.time_limit)
+        if solver.stages:
+            stages = [
+                StageInfo(name=stage.name, moves=stage.moves)
+                for stage in solver.stages(cube, request.time_limit)
+            ]
+            moves = [move for stage in stages for move in stage.moves]
+        else:
+            moves = solver.solve(cube, request.time_limit)
     except SolveFailed as error:
         raise HTTPException(status_code=422, detail=[str(error)]) from error
     time_ms = (time.perf_counter() - start) * 1000
     return SolveResponse(
-        moves=moves, length=len(moves), method=request.method, time_ms=round(time_ms, 2)
+        moves=moves,
+        length=len(moves),
+        method=request.method,
+        time_ms=round(time_ms, 2),
+        stages=stages,
     )
 
 

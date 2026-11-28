@@ -326,6 +326,35 @@ select:focus-visible {
     color: var(--text-muted);
 }
 
+.moves.staged {
+    flex-direction: column;
+    gap: 10px;
+}
+
+.stage {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: baseline;
+    gap: 10px;
+}
+
+.stage-name {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+.stage.current .stage-name {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.stage-moves {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
 .chip {
     padding: 2px 8px;
     border: 1px solid var(--border);

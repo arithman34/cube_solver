@@ -10,6 +10,7 @@ from cube.cfop.f2l import (
     _pair_key,
     solve_f2l,
     solve_pair,
+    solve_pairs,
 )
 from cube.cfop.stages import is_cross_solved, is_f2l_solved, solved_pairs
 from cube.cubies import CubieCube
@@ -131,6 +132,26 @@ def test_solve_f2l_two_pairs():
         "U2",
         "R'",
     ]
+
+
+def test_solve_pairs_names_each_pair_in_order():
+    assert solve_pairs(_cubies(f"{SEXY_PAIR_0} {SEXY_PAIR_1}")) == [
+        (1, ["L'", "U", "L"]),
+        (0, ["U", "R", "U2", "R'"]),
+    ]
+
+
+def test_solve_pairs_skips_pairs_already_home():
+    assert solve_pairs(_cubies(SEXY_PAIR_0)) == [(0, ["R", "U'", "R'"])]
+    assert solve_pairs(_cubies("")) == []
+
+
+def test_solve_f2l_is_the_pairs_joined():
+    cubies = CubieCube.from_stickers(Cube.scramble(30, seed=1).stickers)
+    cubies = _after(cubies, solve_cross(cubies))
+    pairs = solve_pairs(cubies)
+    assert sorted(pair for pair, _ in pairs) == [0, 1, 2, 3]
+    assert solve_f2l(cubies) == [move for _, moves in pairs for move in moves]
 
 
 @pytest.mark.parametrize("seed", range(3))
