@@ -2,7 +2,7 @@ from itertools import pairwise
 
 import pytest
 
-from cube.cfop import solve
+from cube.cfop import Stage, _join, solve, solve_stages
 from cube.state import Cube
 
 SUNE = "R U R' U R U2 R'"
@@ -48,3 +48,69 @@ def test_solve_rejects_unsolvable_cube():
     stickers[[5, 10]] = stickers[[10, 5]]
     with pytest.raises(ValueError, match="not solvable"):
         solve(Cube(stickers))
+
+
+@pytest.mark.parametrize(
+    "moves, expected",
+    [
+        ("", []),
+        ("R", [Stage("Cross", ["R'"])]),
+        ("U", [Stage("AUF", ["U'"])]),
+        ("R U R' U'", [Stage("Pair 1", ["U", "R", "U'", "R'"])]),
+        (SUNE, [Stage("OLL 26", ["R", "U2", "R'", "U'", "R", "U'", "R'"])]),
+        (T_PERM, [Stage("T perm", T_PERM.split())]),
+    ],
+)
+def test_solve_stages_names_each_stage(moves, expected):
+    assert solve_stages(Cube.solved().apply_moves(moves)) == expected
+
+
+def test_solve_stages_on_a_scrambled_cube():
+    cube = Cube.scramble(30, seed=0)
+    stages = solve_stages(cube)
+    assert [stage.name for stage in stages] == [
+        "Cross",
+        "Pair 1",
+        "Pair 2",
+        "Pair 3",
+        "Pair 4",
+        "OLL 8",
+        "F perm",
+    ]
+    assert [move for stage in stages for move in stage.moves] == solve(cube)
+
+
+@pytest.mark.parametrize(
+    "stages, expected",
+    [
+        (
+            [Stage("Cross", ["R", "U"]), Stage("Pair 1", ["U", "F"])],
+            [Stage("Cross", ["R", "U2"]), Stage("Pair 1", ["F"])],
+        ),
+        (
+            [Stage("Cross", ["R", "U"]), Stage("Pair 1", ["U'", "F"])],
+            [Stage("Cross", ["R"]), Stage("Pair 1", ["F"])],
+        ),
+        (
+            [Stage("Cross", ["R", "U", "D"]), Stage("Pair 1", ["U'", "F"])],
+            [Stage("Cross", ["R", "D"]), Stage("Pair 1", ["F"])],
+        ),
+        (
+            [Stage("Cross", ["R"]), Stage("Pair 1", ["R'"]), Stage("OLL 1", ["F"])],
+            [Stage("OLL 1", ["F"])],
+        ),
+        (
+            [Stage("Cross", ["R", "U"]), Stage("OLL 1", ["F"])],
+            [Stage("Cross", ["R", "U"]), Stage("OLL 1", ["F"])],
+        ),
+    ],
+)
+def test_join_merges_turns_where_stages_meet(stages, expected):
+    assert _join(stages) == expected
+
+
+def test_solve_stages_rejects_unsolvable_cube():
+    stickers = Cube.solved().to_array()
+    stickers[[5, 10]] = stickers[[10, 5]]
+    with pytest.raises(ValueError, match="not solvable"):
+        solve_stages(Cube(stickers))

@@ -139,6 +139,32 @@ def test_solve_with_cfop_by_name(client):
     assert response.status_code == 200
     assert body["moves"] == ["R'", "F'"]
     assert body["method"] == "cfop"
+    assert body["stages"] == [{"name": "Cross", "moves": ["R'", "F'"]}]
+
+
+def test_cfop_stages_add_up_to_the_moves(client):
+    cube = Cube.scramble(30, seed=0).to_string()
+    response = client.post("/api/solve", json={"cube": cube, "method": "cfop"})
+    body = response.json()
+    assert [stage["name"] for stage in body["stages"]] == [
+        "Cross",
+        "Pair 1",
+        "Pair 2",
+        "Pair 3",
+        "Pair 4",
+        "OLL 8",
+        "F perm",
+    ]
+    assert [move for stage in body["stages"] for move in stage["moves"]] == body[
+        "moves"
+    ]
+    assert body["length"] == len(body["moves"])
+
+
+def test_kociemba_has_no_stages(client):
+    cube = Cube.solved().apply_move("R").to_string()
+    response = client.post("/api/solve", json={"cube": cube, "method": "kociemba"})
+    assert response.json()["stages"] is None
 
 
 def test_cfop_reports_flipped_edge(client):

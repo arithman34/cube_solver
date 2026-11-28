@@ -51,12 +51,12 @@ def _every_permutation():
 @pytest.mark.parametrize(
     "moves, expected",
     [
-        ("", []),
-        ("U", []),
-        (T_PERM, []),
-        ("F R U R' U' F'", ["F", "U", "R", "U'", "R'", "F'"]),
-        (SUNE, ["R", "U2", "R'", "U'", "R", "U'", "R'"]),
-        ("R U2 R' U' R U' R'", ["R", "U", "R'", "U", "R", "U2", "R'"]),
+        ("", (None, [])),
+        ("U", (None, [])),
+        (T_PERM, (None, [])),
+        ("F R U R' U' F'", ("OLL 44", ["F", "U", "R", "U'", "R'", "F'"])),
+        (SUNE, ("OLL 26", ["R", "U2", "R'", "U'", "R", "U'", "R'"])),
+        ("R U2 R' U' R U' R'", ("OLL 27", ["R", "U", "R'", "U", "R", "U2", "R'"])),
     ],
 )
 def test_solve_oll(moves, expected):
@@ -67,7 +67,8 @@ def test_solve_oll_handles_every_case():
     cases = list(_every_orientation())
     assert len(cases) == 216
     for cubies in cases:
-        assert is_oll_solved(_after(cubies, solve_oll(cubies)))
+        _, moves = solve_oll(cubies)
+        assert is_oll_solved(_after(cubies, moves))
 
 
 def test_solve_oll_rejects_unsolved_f2l():
@@ -78,14 +79,14 @@ def test_solve_oll_rejects_unsolved_f2l():
 @pytest.mark.parametrize(
     "moves, expected",
     [
-        ("", []),
-        ("U", ["U'"]),
-        ("U2", ["U2"]),
-        (T_PERM, T_PERM.split()),
-        (f"U {T_PERM}", [*T_PERM.split(), "U'"]),
+        ("", (None, [])),
+        ("U", (None, ["U'"])),
+        ("U2", (None, ["U2"])),
+        (T_PERM, ("T", T_PERM.split())),
+        (f"U {T_PERM}", ("T", [*T_PERM.split(), "U'"])),
         (
             " ".join(expand(PLL["H"])),
-            ["R2", "L2", "D", "R2", "L2", "U2", "R2", "L2", "D", "R2", "L2"],
+            ("H", ["R2", "L2", "D", "R2", "L2", "U2", "R2", "L2", "D", "R2", "L2"]),
         ),
     ],
 )
@@ -97,7 +98,8 @@ def test_solve_pll_handles_every_case():
     cases = list(_every_permutation())
     assert len(cases) == 288
     for cubies in cases:
-        assert is_pll_solved(_after(cubies, solve_pll(cubies)))
+        _, moves = solve_pll(cubies)
+        assert is_pll_solved(_after(cubies, moves))
 
 
 def test_solve_pll_rejects_unsolved_oll():
@@ -112,6 +114,6 @@ def test_cfop_solves_a_scrambled_cube(seed):
     cubies = _after(cubies, cross)
     f2l = solve_f2l(cubies, previous=cross[-1])
     cubies = _after(cubies, f2l)
-    cubies = _after(cubies, solve_oll(cubies))
-    cubies = _after(cubies, solve_pll(cubies))
+    cubies = _after(cubies, solve_oll(cubies)[1])
+    cubies = _after(cubies, solve_pll(cubies)[1])
     assert cubies == CubieCube.solved()

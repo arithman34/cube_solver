@@ -11,8 +11,15 @@ MAX_PAIR_DEPTH = 20
 
 def solve_f2l(cubies: CubieCube, previous: str | None = None) -> list[str]:
     """Moves that solve all four pairs, quickest pair first."""
+    return [move for _, moves in solve_pairs(cubies, previous) for move in moves]
+
+
+def solve_pairs(
+    cubies: CubieCube, previous: str | None = None
+) -> list[tuple[int, list[str]]]:
+    """Each unsolved pair with its moves, in the order solved, quickest first."""
     done = solved_pairs(cubies)
-    moves = []
+    pairs = []
 
     while len(done) < 4:
         best_pair, best_moves = None, None
@@ -25,12 +32,12 @@ def solve_f2l(cubies: CubieCube, previous: str | None = None) -> list[str]:
 
         for move in best_moves:
             cubies = cubies.apply_move(move)
-        moves += best_moves
+        pairs.append((best_pair, best_moves))
         done.append(best_pair)
-        if moves:
-            previous = moves[-1]
+        if best_moves:
+            previous = best_moves[-1]
 
-    return moves
+    return pairs
 
 
 def solve_pair(
