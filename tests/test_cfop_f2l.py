@@ -3,10 +3,11 @@ from itertools import pairwise
 
 import pytest
 
-from cube.cfop.cross import solve_cross
+from cube.cfop.cross import _cross_key, solve_cross
 from cube.cfop.f2l import (
     _corner_moves,
-    _pair_distances,
+    _neighbour_distances,
+    _neighbour_index,
     _pair_key,
     solve_f2l,
     solve_pair,
@@ -74,16 +75,38 @@ def test_pair_key(moves, expected):
 
 
 @pytest.mark.parametrize("pair", range(4))
-def test_pair_distances_cover_every_position(pair):
-    assert Counter(_pair_distances(pair).values()) == {
+def test_neighbour_distances_cover_every_position(pair):
+    assert Counter(_neighbour_distances(pair)) == {
         0: 1,
         1: 9,
-        2: 54,
-        3: 195,
-        4: 265,
-        5: 50,
-        6: 2,
+        2: 90,
+        3: 852,
+        4: 7169,
+        5: 44182,
+        6: 131636,
+        7: 68940,
+        8: 561,
+        255: 78336,
     }
+
+
+@pytest.mark.parametrize(
+    "moves, pair, expected",
+    [
+        ("", 0, 0),
+        ("U", 0, 0),
+        ("D", 0, 1),
+        (SEXY_PAIR_0, 0, 3),
+        (SEXY_PAIR_0, 1, 0),
+        ("R2 D2", 2, 1),
+    ],
+)
+def test_neighbour_distances(moves, pair, expected):
+    cubies = _cubies(moves)
+    cross = _cross_key(cubies)
+    corner, edge = _pair_key(cubies, pair)
+    index = _neighbour_index(corner, edge, cross[pair], cross[(pair + 1) % 4])
+    assert _neighbour_distances(pair)[index] == expected
 
 
 @pytest.mark.parametrize(
