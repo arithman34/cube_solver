@@ -1,4 +1,6 @@
 from collections.abc import Iterator
+from dataclasses import dataclass
+from functools import cache
 
 from cube.cubies import CubieCube
 from cube.kociemba.coords import (
@@ -15,6 +17,46 @@ MAX_PHASE_1_DEPTH = 12
 MAX_PHASE_2_DEPTH = 18
 
 _BANNED_AFTER = {"D": "U", "L": "R", "B": "F"}  # U D and D U are the same cube
+_PHASE_2_INDICES = {m for m, move in enumerate(PHASE_1_MOVES) if move in PHASE_2_MOVES}
+
+
+@dataclass(frozen=True)
+class _Lookup:
+    """The tables as lists and bytes, which are much faster than numpy to read one
+    value at a time. Each prune table is flat: row * width + column."""
+
+    twist_move: list[list[int]]
+    flip_move: list[list[int]]
+    slice_move: list[list[int]]
+    corners_move: list[list[int]]
+    ud_edges_move: list[list[int]]
+    slice_perm_move: list[list[int]]
+    twist_slice_prune: bytes
+    flip_slice_prune: bytes
+    corners_slice_perm_prune: bytes
+    ud_edges_slice_perm_prune: bytes
+    n_slice: int
+    n_slice_perm: int
+
+
+@cache
+def _lookup() -> _Lookup:
+    """The tables from get_tables, converted once."""
+    t = get_tables()
+    return _Lookup(
+        twist_move=t.twist_move.tolist(),
+        flip_move=t.flip_move.tolist(),
+        slice_move=t.slice_move.tolist(),
+        corners_move=t.corners_move.tolist(),
+        ud_edges_move=t.ud_edges_move.tolist(),
+        slice_perm_move=t.slice_perm_move.tolist(),
+        twist_slice_prune=t.twist_slice_prune.tobytes(),
+        flip_slice_prune=t.flip_slice_prune.tobytes(),
+        corners_slice_perm_prune=t.corners_slice_perm_prune.tobytes(),
+        ud_edges_slice_perm_prune=t.ud_edges_slice_perm_prune.tobytes(),
+        n_slice=t.twist_slice_prune.shape[1],
+        n_slice_perm=t.corners_slice_perm_prune.shape[1],
+    )
 
 
 def _allowed(previous: str | None, move: str) -> bool:
@@ -46,39 +88,52 @@ def phase_2_heuristic(
     )
 
 
+@cache
+def _following(moves: tuple[str, ...]) -> dict[str | None, list[int]]:
+    """For each previous move name (or None), the indices of moves allowed next."""
+    return {
+        previous: [m for m, move in enumerate(moves) if _allowed(previous, move)]
+        for previous in [None, *PHASE_1_MOVES]
+    }
+
+
 def _phase_1_solutions(
-    tables: Tables, twist: int, flip: int, slice_: int, depth_left: int, path: list[int]
+    tables: _Lookup,
+    twist: int,
+    flip: int,
+    slice_: int,
+    depth_left: int,
+    path: list[int],
 ) -> Iterator[list[int]]:
     """Yield every phase-1 solution of exactly depth_left more moves, as indices
     into PHASE_1_MOVES (including the moves already in path). Solutions ending in
     a phase-2 move are skipped, because a shorter solution already covers them.
-    path is left as it was when the search finishes."""
-    if depth_left == 0:
-        in_phase_2 = twist == 0 and flip == 0 and slice_ == 0
-        if in_phase_2 and (not path or PHASE_1_MOVES[path[-1]] not in PHASE_2_MOVES):
-            yield list(path)
-        return
-    if phase_1_heuristic(tables, twist, flip, slice_) > depth_left:
-        return
-
+    Children are pruned before recursing; path is left as it was."""
+    n = tables.n_slice
     previous = PHASE_1_MOVES[path[-1]] if path else None
-    for m, move in enumerate(PHASE_1_MOVES):
-        if not _allowed(previous, move):
+    for m in _following(PHASE_1_MOVES)[previous]:
+        next_twist = tables.twist_move[twist][m]
+        next_flip = tables.flip_move[flip][m]
+        next_slice = tables.slice_move[slice_][m]
+        bound = max(
+            tables.twist_slice_prune[next_twist * n + next_slice],
+            tables.flip_slice_prune[next_flip * n + next_slice],
+        )
+        if depth_left == 1:
+            if bound == 0 and m not in _PHASE_2_INDICES:
+                yield [*path, m]
+            continue
+        if bound >= depth_left:
             continue
         path.append(m)
         yield from _phase_1_solutions(
-            tables,
-            int(tables.twist_move[twist, m]),
-            int(tables.flip_move[flip, m]),
-            int(tables.slice_move[slice_, m]),
-            depth_left - 1,
-            path,
+            tables, next_twist, next_flip, next_slice, depth_left - 1, path
         )
         path.pop()
 
 
 def _phase_2_dfs(
-    tables: Tables,
+    tables: _Lookup,
     corners: int,
     ud_edges: int,
     slice_perm: int,
@@ -90,21 +145,29 @@ def _phase_2_dfs(
     path holds the indices into PHASE_2_MOVES chosen so far; on success it holds
     the whole solution and this returns True. On failure path is left as it was.
     previous is the move made just before path started, if any."""
-    if depth_left == 0:
-        return corners == 0 and ud_edges == 0 and slice_perm == 0
-    if phase_2_heuristic(tables, corners, ud_edges, slice_perm) > depth_left:
-        return False
-
+    n = tables.n_slice_perm
     last = PHASE_2_MOVES[path[-1]] if path else previous
-    for m, move in enumerate(PHASE_2_MOVES):
-        if not _allowed(last, move):
+    for m in _following(PHASE_2_MOVES)[last]:
+        next_corners = tables.corners_move[corners][m]
+        next_ud_edges = tables.ud_edges_move[ud_edges][m]
+        next_slice_perm = tables.slice_perm_move[slice_perm][m]
+        bound = max(
+            tables.corners_slice_perm_prune[next_corners * n + next_slice_perm],
+            tables.ud_edges_slice_perm_prune[next_ud_edges * n + next_slice_perm],
+        )
+        if depth_left == 1:
+            if bound == 0:
+                path.append(m)
+                return True
+            continue
+        if bound >= depth_left:
             continue
         path.append(m)
         if _phase_2_dfs(
             tables,
-            int(tables.corners_move[corners, m]),
-            int(tables.ud_edges_move[ud_edges, m]),
-            int(tables.slice_perm_move[slice_perm, m]),
+            next_corners,
+            next_ud_edges,
+            next_slice_perm,
             depth_left - 1,
             path,
             previous,
@@ -119,10 +182,14 @@ def phase_1_solutions(
 ) -> Iterator[list[str]]:
     """Yield the moves of every phase-1 solution up to max_depth moves, shortest
     first. Solutions that end in a phase-2 move are left out."""
-    tables = get_tables()
+    tables = _lookup()
     twist, flip, slice_ = get_twist(cubies), get_flip(cubies), get_slice(cubies)
+    bound = phase_1_heuristic(get_tables(), twist, flip, slice_)
 
-    for depth in range(max_depth + 1):
+    for depth in range(bound, max_depth + 1):
+        if depth == 0:
+            yield []
+            continue
         for path in _phase_1_solutions(tables, twist, flip, slice_, depth, []):
             yield [PHASE_1_MOVES[m] for m in path]
 
@@ -147,12 +214,16 @@ def search_phase_2(
     if (get_twist(cubies), get_flip(cubies), get_slice(cubies)) != (0, 0, 0):
         raise ValueError("Cube is not in phase 2.")
 
-    tables = get_tables()
+    tables = _lookup()
     corners = get_corners(cubies)
     ud_edges = get_ud_edges(cubies)
     slice_perm = get_slice_perm(cubies)
 
-    for depth in range(max_depth + 1):
+    bound = phase_2_heuristic(get_tables(), corners, ud_edges, slice_perm)
+
+    for depth in range(bound, max_depth + 1):
+        if depth == 0:
+            return []
         path: list[int] = []
         if _phase_2_dfs(tables, corners, ud_edges, slice_perm, depth, path, previous):
             return [PHASE_2_MOVES[m] for m in path]
