@@ -9,13 +9,15 @@ from cube.kociemba.search import (
     MAX_PHASE_1_DEPTH,
     PHASE_2_MOVES,
     _allowed,
+    _following,
+    _lookup,
     phase_1_heuristic,
     phase_1_solutions,
     phase_2_heuristic,
     search_phase_1,
     search_phase_2,
 )
-from cube.kociemba.tables import get_tables
+from cube.kociemba.tables import PHASE_1_MOVES, get_tables
 from cube.moves import MOVE_NAMES
 from cube.state import Cube
 
@@ -207,3 +209,84 @@ def test_solve_rejects_unsolvable_cube():
     stickers[[5, 10]] = stickers[[10, 5]]
     with pytest.raises(ValueError):
         solve(Cube(stickers))
+
+
+def test_lookup_matches_the_tables():
+    tables, lookup = get_tables(), _lookup()
+    assert lookup.twist_move == tables.twist_move.tolist()
+    assert lookup.corners_move == tables.corners_move.tolist()
+    assert (
+        lookup.flip_slice_prune[2047 * 495 + 494] == tables.flip_slice_prune[2047, 494]
+    )
+    assert (
+        lookup.ud_edges_slice_perm_prune[40319 * 24 + 23]
+        == tables.ud_edges_slice_perm_prune[40319, 23]
+    )
+
+
+def test_following_phase_1_moves():
+    following = _following(PHASE_1_MOVES)
+    assert [PHASE_1_MOVES[m] for m in following["R"]] == [
+        "U",
+        "U'",
+        "U2",
+        "F",
+        "F'",
+        "F2",
+        "D",
+        "D'",
+        "D2",
+        "L",
+        "L'",
+        "L2",
+        "B",
+        "B'",
+        "B2",
+    ]
+    assert [PHASE_1_MOVES[m] for m in following["D"]] == [
+        "R",
+        "R'",
+        "R2",
+        "F",
+        "F'",
+        "F2",
+        "L",
+        "L'",
+        "L2",
+        "B",
+        "B'",
+        "B2",
+    ]
+    assert len(following[None]) == 18
+
+
+def test_following_phase_2_moves():
+    following = _following(PHASE_2_MOVES)
+    assert [PHASE_2_MOVES[m] for m in following["U"]] == [
+        "D",
+        "D'",
+        "D2",
+        "R2",
+        "L2",
+        "F2",
+        "B2",
+    ]
+    assert [PHASE_2_MOVES[m] for m in following["F'"]] == [
+        "U",
+        "U'",
+        "U2",
+        "D",
+        "D'",
+        "D2",
+        "R2",
+        "L2",
+        "B2",
+    ]
+
+
+def test_search_phase_2_on_a_solved_cube():
+    assert search_phase_2(CubieCube.solved()) == []
+
+
+def test_phase_1_solutions_start_with_nothing_for_a_solved_cube():
+    assert next(phase_1_solutions(CubieCube.solved())) == []
