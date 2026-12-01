@@ -222,13 +222,20 @@ async function solve() {
             return;
         }
 
-        solveInfo.textContent = `${body.length} moves in ${body.time_ms} ms`;
+        solveInfo.textContent = `${body.length} moves in ${formatTime(body.time_ms)}`;
         setSteps(solutionSteps, body.moves, body.stages);
         lockSteps(scrambleSteps);
     } finally {
         solveBtn.disabled = false;
         solveBtn.textContent = "Solve";
     }
+}
+
+function formatTime(ms) {
+    if (ms < 1000) {
+        return `${Math.max(1, Math.round(ms))} ms`;
+    }
+    return `${(ms / 1000).toFixed(1)} s`;
 }
 
 function errorMessage(detail) {

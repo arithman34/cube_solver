@@ -4,6 +4,8 @@ from fastapi.testclient import TestClient
 from backend import routes
 from backend.main import app
 from backend.solvers import SolveFailed, Solver
+from cube.cfop.cross import _distances
+from cube.cfop.f2l import _neighbour_distances
 from cube.cubies import CORNER_FACELETS, EDGE_FACELETS
 from cube.state import Cube
 from cube.validation import CubeError
@@ -357,3 +359,11 @@ def test_apply_rejects_bad_request(client, body):
 
 def test_apply_is_post_only(client):
     assert client.get("/api/apply").status_code == 405
+
+
+def test_startup_builds_the_cfop_tables():
+    _distances.cache_clear()
+    _neighbour_distances.cache_clear()
+    with TestClient(app):
+        assert _distances.cache_info().currsize == 1
+        assert _neighbour_distances.cache_info().currsize >= 1
