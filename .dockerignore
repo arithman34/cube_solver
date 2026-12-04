@@ -1,0 +1,17 @@
+.git
+.github
+.venv
+.claude
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+cube/kociemba/data
+cube/solver
+training
+notebooks
+tests
+scripts
+docs
+*.mp4
