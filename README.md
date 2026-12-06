@@ -2,6 +2,8 @@
 
 A Rubik's cube solver with three different solvers in one web app: a classic search algorithm, the method people learn by hand, and a neural network that taught itself.
 
+**[Try it live](https://arifothman-cube-solver.hf.space)** (Kociemba and CFOP; the neural solver runs locally). The demo is on a free host that sleeps when unused, so the first visit may take a minute to start.
+
 <p align="center">
   <img src="docs/demo.gif" alt="Scrambling a cube and solving it with CFOP, stage by stage" width="800">
 </p>
